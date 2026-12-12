@@ -22,7 +22,13 @@ CREATE TABLE IF NOT EXISTS hits (
   ts TEXT NOT NULL DEFAULT (datetime('now')),
   path TEXT, ref TEXT, ip TEXT, country TEXT, region TEXT, city TEXT, asorg TEXT, ua TEXT
 );
-CREATE INDEX IF NOT EXISTS idx_hits_ts ON hits (ts);`;
+CREATE INDEX IF NOT EXISTS idx_hits_ts ON hits (ts);
+CREATE TABLE IF NOT EXISTS contacts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL DEFAULT (datetime('now')),
+  kind TEXT, name TEXT, email TEXT, page TEXT, body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'new', ip_hash TEXT
+);`;
 const KEEP_DAYS = 90;
 
 const cors = {
@@ -56,6 +62,36 @@ export default {
     await ensureSchema(env);
     const p = url.pathname.replace(/\/+$/, '') || '/';
 
+    // お問い合わせ
+    if (p === '/contact' && req.method === 'POST') {
+      let d; try { d = await req.json(); } catch { return json({ error: '送信内容を読み取れませんでした' }, 400); }
+      if (d.website) return json({ ok: true });
+      const KINDS = ['データの誤り', '掲載内容について', '口コミについて', 'サイトの不具合', 'その他'];
+      const kind = KINDS.includes(d.kind) ? d.kind : 'その他';
+      const body = String(d.body || '').replace(/\r\n/g, '\n').trim();
+      const email = String(d.email || '').trim().slice(0, 200);
+      if (body.length < 5) return json({ error: '内容を5文字以上で書いてください' }, 400);
+      if (body.length > 3000) return json({ error: '内容は3000文字以内で書いてください' }, 400);
+      if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return json({ error: 'メールアドレスの形式が正しくありません' }, 400);
+      const ipHash = await sha256((env.SALT || '') + (req.headers.get('CF-Connecting-IP') || ''));
+      const { results } = await env.DB.prepare("SELECT COUNT(*) AS n FROM contacts WHERE ip_hash = ? AND ts > datetime('now', '-1 day')").bind(ipHash).all();
+      if (results[0].n >= 5) return json({ error: '1日に送信できる数の上限に達しました' }, 429);
+      await env.DB.prepare('INSERT INTO contacts (kind, name, email, page, body, ip_hash) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(kind, String(d.name || '').slice(0, 100), email, String(d.page || '').slice(0, 300), body, ipHash).run();
+      return json({ ok: true });
+    }
+    if (p === '/admin/contacts' && req.method === 'GET') {
+      if (!isAdmin(req, env)) return json({ error: 'unauthorized' }, 401);
+      const { results } = await env.DB.prepare('SELECT id, ts, kind, name, email, page, body, status FROM contacts ORDER BY id DESC LIMIT 300').all();
+      return json({ contacts: results });
+    }
+    if (p === '/admin/contact-set' && req.method === 'POST') {
+      if (!isAdmin(req, env)) return json({ error: 'unauthorized' }, 401);
+      const d = await req.json();
+      if (d.status === 'delete') await env.DB.prepare('DELETE FROM contacts WHERE id = ?').bind(Number(d.id)).run();
+      else if (['new', 'done'].includes(d.status)) await env.DB.prepare('UPDATE contacts SET status = ? WHERE id = ?').bind(d.status, Number(d.id)).run();
+      return json({ ok: true });
+    }
     // アクセス記録
     if (p === '/hit' && req.method === 'POST') {
       let d = {}; try { d = await req.json(); } catch {}
@@ -147,23 +183,27 @@ const ADMIN_HTML = `<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><
 <style>body{font-family:Arial,"Hiragino Kaku Gothic ProN",sans-serif;font-size:14px;margin:0;color:#333}header{background:#f60;color:#fff;padding:8px;font-weight:700}main{padding:8px}
 .r{border-bottom:1px solid #ddd;padding:8px 0}.m{font-size:12px;color:#666}.b{white-space:pre-wrap;margin:4px 0}button{font:inherit;padding:6px 10px;margin:0 4px 4px 0;border:1px solid #999;background:#f4f4f4}
 button.ok{background:#2a8a2a;color:#fff;border-color:#2a8a2a}button.ng{background:#c00;color:#fff;border-color:#c00}.tabs button[aria-pressed=true]{background:#f60;color:#fff;border-color:#f60}input{font:inherit;padding:6px;width:100%;box-sizing:border-box}.rep{color:#c00;font-weight:700}</style></head>
-<body><header>サイト管理（口コミ・アクセス記録）</header><main>
+<body><header>サイト管理（口コミ・アクセス記録・問い合わせ）</header><main>
 <div id="login"><p>管理用パスワード（ADMIN_TOKEN）を入れてください。</p><input id="tk" type="password"><p><button class="ok" id="go">開く</button></p></div>
-<div id="app" hidden><div class="tabs"><button data-s="pending" aria-pressed="true">承認待ち</button><button data-s="approved">公開中</button><button data-s="rejected">非公開</button><button data-s="hits">アクセス記録</button></div><div id="list"></div></div>
+<div id="app" hidden><div class="tabs"><button data-s="pending" aria-pressed="true">承認待ち</button><button data-s="approved">公開中</button><button data-s="rejected">非公開</button><button data-s="hits">アクセス記録</button><button data-s="contacts">問い合わせ</button></div><div id="list"></div></div>
 </main><script>
 let T=sessionStorage.getItem('kt')||'',S='pending';const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{'Content-Type':'application/json',Authorization:'Bearer '+T}});if(r.status===401){$('login').hidden=false;$('app').hidden=true;throw new Error('401')}return r.json()}
-async function load(){if(S==='hits')return loadHits();const d=await api('/admin/list?status='+S);$('login').hidden=true;$('app').hidden=false;
+async function load(){if(S==='hits')return loadHits();if(S==='contacts')return loadContacts();const d=await api('/admin/list?status='+S);$('login').hidden=true;$('app').hidden=false;
 document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S));
 $('list').innerHTML=d.reviews.length?d.reviews.map(r=>'<div class="r"><div class="m">#'+r.id+'　'+esc(r.school_name||r.school)+'　'+esc(r.role)+'　評価'+r.rating+'　'+esc(r.created_at)+(r.reports?'　<span class="rep">報告'+r.reports+'件</span>':'')+'</div><div class="b">'+esc(r.body)+'</div>'+
 (S!=='approved'?'<button class="ok" data-id="'+r.id+'" data-st="approved">公開する</button>':'')+(S!=='rejected'?'<button data-id="'+r.id+'" data-st="rejected">非公開にする</button>':'')+'<button class="ng" data-id="'+r.id+'" data-st="delete">削除</button></div>').join(''):'<p>ありません</p>'}
+async function loadContacts(){const d=await api('/admin/contacts');$('login').hidden=true;$('app').hidden=false;
+document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S));
+$('list').innerHTML=d.contacts.length?d.contacts.map(c=>'<div class="r"'+(c.status==='done'?' style="opacity:.55"':'')+'><div class="m">#'+c.id+'　'+esc(c.ts)+'　<b>'+esc(c.kind)+'</b>'+(c.status==='done'?'　対応済み':'　<span class="rep">未対応</span>')+'</div><div class="m">'+esc(c.name||'名前なし')+'　'+esc(c.email||'返信先なし')+(c.page?'　ページ：'+esc(c.page):'')+'</div><div class="b">'+esc(c.body)+'</div>'+
+(c.status==='done'?'<button data-cid="'+c.id+'" data-cst="new">未対応に戻す</button>':'<button class="ok" data-cid="'+c.id+'" data-cst="done">対応済みにする</button>')+'<button class="ng" data-cid="'+c.id+'" data-cst="delete">削除</button></div>').join(''):'<p>ありません</p>'}
 async function loadHits(){const d=await api('/admin/hits?days=7');$('login').hidden=true;$('app').hidden=false;
 document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===S));
 $('list').innerHTML='<p>直近7日：'+d.total+'件　<button id="csv">CSVで保存（7日分）</button></p><h3>よく見られたページ</h3>'+d.top.map(x=>'<div class="m">'+x.n+'　'+esc(x.path)+'</div>').join('')+'<h3>最近のアクセス</h3>'+d.hits.map(h=>'<div class="r"><div class="m">'+esc(h.ts)+'　'+esc(h.ip)+'　'+esc([h.country,h.region,h.city].filter(Boolean).join(' '))+'　'+esc(h.asorg)+'</div><div>'+esc(h.path)+'</div><div class="m">参照元：'+esc(h.ref||'なし')+'</div></div>').join('');
 $('csv').onclick=async()=>{const r=await fetch('/admin/hits?days=7&format=csv',{headers:{Authorization:'Bearer '+T}});const b=await r.blob();const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='access.csv';a.click()}}
 $('go').onclick=()=>{T=$('tk').value.trim();sessionStorage.setItem('kt',T);load().catch(()=>{})};
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('button');if(b){S=b.dataset.s;load()}};
-$('list').onclick=async e=>{const b=e.target.closest('button[data-id]');if(!b)return;if(b.dataset.st==='delete'&&!window.confirm('削除しますか？'))return;await api('/admin/set',{method:'POST',body:JSON.stringify({id:b.dataset.id,status:b.dataset.st})});load()};
+$('list').onclick=async e=>{const cb=e.target.closest('button[data-cid]');if(cb){if(cb.dataset.cst==='delete'&&!window.confirm('削除しますか？'))return;await api('/admin/contact-set',{method:'POST',body:JSON.stringify({id:cb.dataset.cid,status:cb.dataset.cst})});return load()}const b=e.target.closest('button[data-id]');if(!b)return;if(b.dataset.st==='delete'&&!window.confirm('削除しますか？'))return;await api('/admin/set',{method:'POST',body:JSON.stringify({id:b.dataset.id,status:b.dataset.st})});load()};
 if(T)load().catch(()=>{});
 </script></body></html>`;
