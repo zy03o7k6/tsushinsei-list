@@ -19,11 +19,19 @@ jobs:
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "NG: secrets not set"; exit 1; fi
           echo "OK"
-      - name: Check subdomain (must not contain personal info)
+      - name: Check / set subdomain (no personal info)
         run: |
-          SUB=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log((j.result&&j.result.subdomain)||"")}catch(e){console.log("")}})')
-          if [ -z "$SUB" ]; then echo "NG: workers.dev subdomain not set or token lacks permission"; exit 1; fi
-          if echo "$SUB" | grep -Eiq 'yuta|yoshida|1217|dwango|nnn'; then echo "NG: subdomain looks personal. Change it in the dashboard first."; exit 1; fi
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain"
+          getsub() { curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$API" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log((j.result&&j.result.subdomain)||"")}catch(e){console.log("")}})'; }
+          bad() { [ -z "$1" ] || echo "$1" | grep -Eiq 'yuta|yoshida|1217|dwango|nnn'; }
+          SUB=$(getsub)
+          if bad "$SUB"; then
+            for C in tsushin-list-data tsushinsei-data-2026 tsl-data-7k3q tsl-data-m2x9; do
+              curl -s -X PUT -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" -d "{\"subdomain\":\"$C\"}" "$API" >/dev/null
+              SUB=$(getsub); bad "$SUB" || break
+            done
+          fi
+          if bad "$SUB"; then echo "NG: could not set a safe subdomain"; exit 1; fi
           echo "SUB=$SUB" >> "$GITHUB_ENV"
           echo "OK"
       - name: Prepare D1 and config
