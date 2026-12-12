@@ -213,6 +213,67 @@ button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{ou
 .more.done{margin-top:0;background:var(--accent);border-color:var(--accent);color:var(--card)}
 footer{margin-top:28px;color:var(--muted);font-size:12px;line-height:1.7}
 [hidden]{display:none!important}
+/* skin */
+:root:not(#_){color-scheme:light;--paper:#fff;--card:#fff;--ink:#333;--muted:#666;--line:#ccc;--accent:#0645ad;--accent-soft:#eef3ff;--bar:#e2e2e2;--warn:#c00;--pub:#06622f;--pub-bg:#eaf6ea;--kk:#8a4b00;--kk-bg:#fff3e0;--org:#333;--org-bg:#f2f2f2;--display:Arial,"Hiragino Kaku Gothic ProN","Meiryo",sans-serif;--body:Arial,"Hiragino Kaku Gothic ProN","Meiryo",sans-serif}
+*{border-radius:0!important}
+body{background:#fff!important;color:#333;font-family:Arial,"Hiragino Kaku Gothic ProN","Meiryo",sans-serif;font-size:13px;line-height:1.5}
+a{color:#0645ad;text-decoration:underline}a:visited{color:#5a3696}
+h1,h2,h3,.sec,.sub3{font-family:Arial,"Hiragino Kaku Gothic ProN","Meiryo",sans-serif}
+.wrap{padding:0 8px 48px}
+header.top{padding:0}
+header.top h1{background:#f60;color:#fff;font-size:16px;margin:0 -8px;padding:6px 8px}
+header.top h1::after{content:"全349校・令和8年度";float:right;font-size:10.5px;font-weight:400;margin-top:4px}
+.asof{font-size:11px;margin:3px 0 0}
+.about{font-size:12px;margin:3px 0 0}.about summary{font-size:12px}
+.kpi{background:#fffbe6;border:1px solid #ecd78a;padding:4px 6px;margin:6px 0 0;font-size:12px;color:#333}.kpi b{color:#c00;font-size:14px}
+.hub{grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:6px 0 4px;border-top:1px solid #ccc}
+.hub a,.hub button{border:0;border-bottom:1px dotted #bbb;background:#fff;padding:5px 3px;gap:0}
+.hub a:nth-child(odd),.hub button:nth-child(odd){border-right:1px dotted #bbb}
+.hub b{font-family:inherit;font-size:13px;color:#0645ad;text-decoration:underline}.hub .ext b::after{content:""}
+.hub span{font-size:10.5px;color:#777;line-height:1.35}
+.sticky{background:#fff;padding:6px 0 5px;gap:5px;border-bottom:1px solid #ccc}
+.tabs{gap:0!important;border-bottom:2px solid #f60}
+.tab{font-family:inherit;font-weight:400;font-size:12px;padding:5px 1px!important;border:1px solid #ccc;border-bottom:0;background:#f4f4f4;color:#0645ad;margin-right:-1px}
+.tab[aria-selected="true"]{background:#f60;border-color:#f60;color:#fff;font-weight:700}
+input[type=search],select{padding:5px 6px;border:1px solid #999;font-size:13px;background:#fff}
+.row{gap:4px}.row select{padding:4px 5px;font-size:12px}
+.chip{font-size:11.5px;padding:2px 6px;border:1px solid #bbb;background:#fff;color:#0645ad}
+.chip[aria-pressed="true"],.chip.toggle[aria-pressed="true"]{background:#fffbe6;border-color:#f60;color:#c40;font-weight:700}
+.pickbtn{font-size:12px;padding:4px 6px;border:1px solid #999;color:#0645ad}
+.sorttabs{display:flex;flex-wrap:wrap;font-size:11.5px;border-bottom:2px solid #f60;margin:6px 0 0}
+.sorttabs button{font:inherit;background:none;border:0;color:#0645ad;text-decoration:underline;padding:3px 6px;cursor:pointer}
+.sorttabs button[aria-pressed="true"]{background:#f60;color:#fff;text-decoration:none;font-weight:700}
+.summary{background:#f4f4f4;border:1px solid #ddd;border-top:0;padding:3px 6px;font-size:11.5px;color:#555}.summary b{color:#c00;font-size:13px}
+.sumbtn{font-size:11px;border:1px solid #999;background:#fff;color:#0645ad;padding:1px 5px}
+.list{gap:0;counter-reset:r}
+.list .card{border:0;border-bottom:1px solid #ddd;padding:6px 2px;gap:2px;counter-increment:r}
+.list .card:nth-child(even){background:#fafafa}
+.card h2{font-family:inherit;font-size:14px}
+.card h2 a,.card h2 a:visited{color:#0645ad!important;text-decoration:underline!important}
+.list .card h2::before{content:counter(r) ". ";color:#c00;font-size:10.5px;font-weight:400}
+.sub{font-size:11px;color:#777}
+.tags{gap:3px}.tag{font-size:10.5px;padding:0 4px;border:1px solid #ddd;background:#f6f6f6;color:#444}
+.tag.pub{background:#eaf6ea;border-color:#b8deb8}.tag.kk{background:#fff3e0;border-color:#f0cf9e}.tag.org{background:#f2f2f2;font-weight:700}
+.tag.fs{text-decoration:none;font-weight:700;color:#fff!important;border:0}.tag.fsA{background:#2a8a2a}.tag.fsB{background:#1f5fae}.tag.fsC{background:#b36b00}.tag.fsD{background:#c00}
+.mlabel{font-size:10.5px}
+.nums .n{font-family:inherit;font-size:17px;color:#c00}.nums .of,.nums .pct{font-size:11px}
+.meter{height:5px;background:#e8e8e8}.meter i{background:#f90}
+.links{gap:3px 10px;font-size:12px}
+.linkbtn,.cmpbtn,.sumbtn{font-size:11px;padding:1px 6px;border:1px solid #999;background:#f4f4f4;color:#333}
+.cmpbtn[aria-pressed="true"]{background:#fffbe6;border-color:#f60;color:#c40}
+.brk{font-size:11.5px}
+.more{font-family:inherit;font-size:13px;padding:8px;border:1px solid #999;background:#f4f4f4;color:#0645ad}
+.cmpbar{background:#fff;border-top:2px solid #f60}.cmpbar .go{background:#f60;font-size:14px}.cmpbar .clr{border:1px solid #999}
+.sec{font-size:15px;background:#f4f4f4;border-left:4px solid #f60;padding:3px 6px;margin:16px 0 4px}
+.sub3{font-size:13.5px;border-bottom:1px solid #ccc;padding-bottom:2px}
+.lead{font-size:12px;color:#555}
+.fcard,.mapdetail,.otile,.ocard,.tm,.panel-list,.callout,.fin-tbl{border-color:#ccc}
+.fcard{padding:7px 8px;font-size:12px}.fcard h3{font-size:14px}
+.callout{background:#fffbe6;border:1px solid #ecd78a;font-size:12.5px}
+.otile .v{font-family:inherit;color:#c00}
+.fin-tbl th,.fin-tbl td{padding:4px 5px}
+.panel{background:#fff}
+.tile{font-size:9.5px}
 </style>
 </head>
 <body>
@@ -230,8 +291,8 @@ footer{margin-top:28px;color:var(--muted);font-size:12px;line-height:1.7}
     <details class="about">
       <summary>更新履歴</summary>
       <ul class="hist">
+        <li>2026年12月12日：サイトのデザインを一新（比較しやすい一覧表示、並べ替えタブ、学校ごとの財務スコア表示）。通信制高校の運営法人の財務ランキングを追加</li>
         <li>2026年11月30日：2027年度の開校予定を12件に更新（5件追加）、創志学園・日本航空学園・八洲学園の財務を2025年度決算に更新、学校法人の財務を2025年度データで更新（近畿大学などを追加）、CSV保存の改善</li>
-        <li>2026年12月12日：通信制高校の運営法人の財務ランキングを追加</li>
         <li>2026年11月15日：学校法人の財務ページを追加（大学法人や海外の大学を含む100以上の法人、散布図・比較・簡易スコア・Claudeのレビュー）</li>
         <li>2026年11月15日：トップの案内メニュー、全国の推移（学校基本調査）のページ、株式会社立の運営会社の業績を追加。各ページの行き来をしやすくしました</li>
         <li>2026年11月15日：都道府県別の地図、学校の比較、CSVダウンロード、学校ごとのページ、2027年度の開校予定校、財務の推移グラフを追加</li>
@@ -283,7 +344,7 @@ footer{margin-top:28px;color:var(--muted);font-size:12px;line-height:1.7}
       <select id="pref-s" aria-label="所轄庁"></select>
       <select id="sort-s" aria-label="並び順">
         <option value="orig">元の順</option>
-        <option value="enr">在籍者が多い順</option>
+        <option value="enr" selected>在籍者が多い順</option>
         <option value="enr-asc">在籍者が少ない順</option>
         <option value="fill">充足率が高い順</option>
         <option value="fill-asc">充足率が低い順</option>
@@ -437,6 +498,7 @@ footer{margin-top:28px;color:var(--muted);font-size:12px;line-height:1.7}
     <h2 class="sec" style="margin-top:18px">掲載していない法人</h2>
     <p class="fin-note">KTC学園（屋久島おおぞら）・鹿島学園・みつ朝日学園（鹿島朝日）・つくば開成学園・早稲田学園・科学技術学園などは、決算書を公開しているものの今回は数字を取り込めていない、または公開資料が見つかっていません。順次追加します。株式会社立の学校の運営会社は、上の「株式会社立の学校の運営会社」に別枠で載せています。</p>
   </section>
+  <div class="sorttabs" id="sorttabs"><button data-sort="enr">在籍者数順</button><button data-sort="enr-asc">少ない順</button><button data-sort="fill">充足率順</button><button data-sort="fac">キャンパス数順</button><button data-sort="orig">文科省の順</button></div>
   <div class="summary" id="summary"><span><b id="hit">0</b> 件</span><span>在籍者の合計 <b id="sum">0</b> 人</span><button class="sumbtn" id="csv" type="button">CSVで保存</button></div>
   <div class="list" id="list"></div>
   <button class="more" id="more" hidden>さらに表示</button>
@@ -472,7 +534,7 @@ const schoolName = f => typeof f[0] === 'number' ? S[f[0]][2] : f[0];
 S.forEach((s, i) => { s._i = i; s._k = norm([s[2], s[1], s[3], s[0]].join(' ')); });
 F.forEach((f, i) => { f._i = i; f._k = norm([f[1], schoolName(f), f[2]].join(' ')); });
 
-const st = { prefF: '', view: 'schools', q: '', kind: '', area: '', pref: '', mem: '', sortS: 'orig', ftype: '', schools: new Set(), sortF: 'orig', shown: 40, mergeS: true, mergeF: true };
+const st = { prefF: '', view: 'schools', q: '', kind: '', area: '', pref: '', mem: '', sortS: 'enr', ftype: '', schools: new Set(), sortF: 'orig', shown: 40, mergeS: true, mergeF: true };
 
 
 const BASE = '';
@@ -500,13 +562,15 @@ function meter(enr, cap, capLabel) {
 }
 const link = (u, t) => (u && /^https?:\/\//.test(u)) ? `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>` : '';
 
+const FSC = {"学校法人八洲学園":"A","学校法人梅村学園":"A","学校法人三幸学園":"A","学校法人創志学園":"A","学校法人帝京大学":"B","学校法人東海大学":"B","学校法人ＮＨＫ学園":"C","学校法人日本航空学園":"D","学校法人国際学園":"D","学校法人角川ドワンゴ学園":"D"};
+const fsTag = st => FSC[st] ? `<a class="tag fs fs${FSC[st]}" href="ranking.html" title="運営法人の財務スコア">財務${FSC[st]}</a>` : '';
 function schoolCard(s) {
   const kc = s[8] === '公立' ? ' pub' : s[8] === '株式会社立' ? ' kk' : '';
   const depts = s[12].map(d => `<span class="tag plain">${esc(d)}</span>`).join('');
   return `<article class="card">
     <h2><a href="${BASE}s/${s[16]}.html" style="color:inherit;text-decoration:none">${esc(s[2])}</a></h2>
     <div class="sub">${esc(s[1])}・所轄 ${esc(s[0])}</div>
-    <div class="tags"><span class="tag${kc}">${esc(s[8])}</span><span class="tag">${esc(s[10])}</span><span class="tag plain">${esc(s[9])}</span><span class="tag plain">修業年限 ${esc(s[13])}</span>${depts}</div>
+    <div class="tags">${fsTag(s[1])}<span class="tag${kc}">${esc(s[8])}</span><span class="tag">${esc(s[10])}</span><span class="tag plain">${esc(s[9])}</span><span class="tag plain">修業年限 ${esc(s[13])}</span>${depts}</div>
     <div class="tags mem"><span class="mlabel">業界団体</span>${s[15].includes('shitsukyo') ? '<span class="tag org">私通協</span>' : '<span class="tag off">私通協 未加盟</span>'}${s[15].includes('shingakkai') ? '<span class="tag org">新学会</span>' : '<span class="tag off">新学会 未加盟</span>'}</div>
     ${meter(s[7], s[6])}
     <div class="sub">区域：${esc(s[11])}</div>
@@ -580,7 +644,7 @@ function schoolRecCard(r) {
   return `<article class="card">
     <h2>${esc(s0[1])}</h2>
     <div class="sub">${ss.length}校の合計：${ss.map(s => `<a href="${BASE}s/${s[16]}.html">${esc(s[2])}</a>`).join('・')}</div>
-    <div class="tags">${kinds.map(k => `<span class="tag${kc(k)}">${esc(k)}</span>`).join('')}${areas.map(a => `<span class="tag">${esc(a)}</span>`).join('')}<span class="tag plain">所轄 ${prefsU.map(esc).join('・')}</span></div>
+    <div class="tags">${fsTag(s0[1])}${kinds.map(k => `<span class="tag${kc(k)}">${esc(k)}</span>`).join('')}${areas.map(a => `<span class="tag">${esc(a)}</span>`).join('')}<span class="tag plain">所轄 ${prefsU.map(esc).join('・')}</span></div>
     <div class="tags mem"><span class="mlabel">業界団体</span>${orgTag(ss, 'shitsukyo', '私通協')}${orgTag(ss, 'shingakkai', '新学会')}</div>
     ${meter(r.enr, r.cap, '定員の合計')}
     <div class="brk">${ss.map(s => `<span><a href="${BASE}s/${s[16]}.html">${esc(shortName(s[2]))}</a> <b>${nf(s[7])}</b>人</span>`).join('')}</div>
@@ -606,7 +670,7 @@ function render() {
   const v = st.view, isS = v === 'schools';
   ['schools', 'facilities', 'map', 'orgs', 'fin'].forEach(k => $('tab-' + k).setAttribute('aria-selected', v === k));
   const listView = v === 'schools' || v === 'facilities';
-  $('q').hidden = !listView; $('summary').hidden = !listView; $('list').hidden = !listView;
+  $('q').hidden = !listView; $('summary').hidden = !listView; $('sorttabs').hidden = true; $('list').hidden = !listView;
   $('orgs-view').hidden = v !== 'orgs'; $('fin-view').hidden = v !== 'fin'; $('map-view').hidden = v !== 'map';
   renderCmpBar();
   if (!listView) {
@@ -630,6 +694,7 @@ function render() {
   const part = a.slice(0, st.shown);
   $('list').innerHTML = part.length ? part.map(isS ? schoolRecCard : facRecCard).join('') : '<div class="empty">条件に合うものがありません。検索語や絞り込みを変えてください。</div>';
   $('more').hidden = a.length <= st.shown;
+  $('sorttabs').hidden = !isS; document.querySelectorAll('#sorttabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sort === st.sortS)));
   $('more').textContent = `さらに表示（残り ${nf(Math.max(0, a.length - st.shown))} 件）`;
 }
 
@@ -834,6 +899,7 @@ document.querySelectorAll('.chip[data-g]').forEach(c => c.addEventListener('clic
 $('pref-s').addEventListener('change', e => { st.pref = e.target.value; st.shown = 40; render(); });
 $('mem-s').addEventListener('change', e => { st.mem = e.target.value; st.shown = 40; render(); });
 $('sort-s').addEventListener('change', e => { st.sortS = e.target.value; st.shown = 40; render(); });
+document.querySelectorAll('#sorttabs button').forEach(b => b.addEventListener('click', () => { const s = $('sort-s'); s.value = b.dataset.sort; s.dispatchEvent(new Event('change')); }));
 function renderPick() {
   const q = norm($('pick-q').value);
   const a = withFac.filter(s => !q || s._k.includes(q));
