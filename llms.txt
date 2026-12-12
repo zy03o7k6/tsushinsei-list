@@ -1,0 +1,26 @@
+# 通信制高校一覧 2026
+
+> 全国の通信制高校349校と連携施設（キャンパス・サポート校など）を、文部科学省の公表データ（令和8年4月1日時点）をもとに一覧にした非営利の個人サイトです。在籍者数・収容定員・業界団体への加盟状況に加え、学校法人の決算（財務）を出典付きで比較しています。最終更新：2026-12-12
+
+## 主なページ
+- [トップ（学校・キャンパス検索）](https://zy03o7k6.github.io/tsushinsei-list/): 本校349校を在籍者数・定員・地域・業界団体で検索・比較
+- [学校ごとのページ一覧](https://zy03o7k6.github.io/tsushinsei-list/schools.html): 1校ずつの在籍者数、定員、連携施設の一覧
+- [学校法人の財務比較](https://zy03o7k6.github.io/tsushinsei-list/corps.html): 大学・専門学校・通信制高校を運営する100以上の法人の決算比較
+- [通信制高校の運営法人 財務ランキング](https://zy03o7k6.github.io/tsushinsei-list/ranking.html): 決算の数字（本業の収支率・純資産構成比率）による順位
+- [財務の見方](https://zy03o7k6.github.io/tsushinsei-list/kaisetsu.html): 学校法人の財務指標の意味と注意点
+- [全国の推移](https://zy03o7k6.github.io/tsushinsei-list/trend.html): 学校基本調査による通信制高校の生徒数・学校数の推移
+- [2027年度の開校予定](https://zy03o7k6.github.io/tsushinsei-list/new.html): 新しく開校・開設する通信制高校
+
+## 通信制高校を運営する法人の財務ページ
+- [NHK学園](https://zy03o7k6.github.io/tsushinsei-list/c/2c9e9a95.html): NHK学園高校
+- [三幸学園](https://zy03o7k6.github.io/tsushinsei-list/c/950fc356.html): 東京未来大学・専門学校・飛鳥未来高校など
+- [八洲学園](https://zy03o7k6.github.io/tsushinsei-list/c/7c133134.html): 八洲学園大学・八洲学園高校など
+- [創志学園](https://zy03o7k6.github.io/tsushinsei-list/c/39510883.html): 環太平洋大学・クラーク記念国際高校など
+- [国際学園（星槎）](https://zy03o7k6.github.io/tsushinsei-list/c/2a1493d5.html): 星槎大学・星槎国際高校
+- [日本航空学園](https://zy03o7k6.github.io/tsushinsei-list/c/0d92c7bd.html): 日本航空大学校・日本航空高校
+- [角川ドワンゴ学園](https://zy03o7k6.github.io/tsushinsei-list/c/a77460ad.html): N高・S高・R高
+
+## データについて
+- 出典：文部科学省「分かる・見つかる通信制高等学校」、文部科学省「学校基本調査」、各学校法人・運営会社が公表している決算資料
+- 財務の簡易スコア・ランキング・AIによるレビューは公表数字から機械的に作成したもので、教育の質を評価するものではありません
+- 機械可読データ：https://zy03o7k6.github.io/tsushinsei-list/data/2026.json
