@@ -1,0 +1,174 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>コード</title>
+<style>body{font-family:Arial,sans-serif;margin:0;padding:10px}button{font-size:18px;font-weight:700;background:#f60;color:#fff;border:0;padding:12px 18px;width:100%}textarea{width:100%;height:60vh;font:12px monospace;box-sizing:border-box;margin-top:10px}#m{color:#2a8a2a;font-weight:700;margin-top:6px}</style></head>
+<body><button id="b">コードを全部コピー</button><div id="m"></div><textarea id="t" readonly>// 通信制高校一覧 口コミAPI（Cloudflare Workers + D1）
+// 必要な設定：D1 バインディング「DB」、シークレット「ADMIN_TOKEN」「SALT」
+// 任意：シークレット「TURNSTILE_SECRET」（ロボット判定を使う場合）
+
+const ROLES = [&#x27;在校生&#x27;, &#x27;卒業生&#x27;, &#x27;保護者&#x27;, &#x27;元在校生（転校・退学）&#x27;, &#x27;その他&#x27;];
+const MAX_BODY = 1000, MIN_BODY = 20;
+const SCHEMA = `CREATE TABLE IF NOT EXISTS reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  school TEXT NOT NULL,
+  school_name TEXT,
+  role TEXT,
+  rating INTEGER,
+  body TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT &#x27;pending&#x27;,
+  reports INTEGER NOT NULL DEFAULT 0,
+  ip_hash TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime(&#x27;now&#x27;))
+);
+CREATE INDEX IF NOT EXISTS idx_reviews_school ON reviews (school, status);
+CREATE TABLE IF NOT EXISTS hits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL DEFAULT (datetime(&#x27;now&#x27;)),
+  path TEXT, ref TEXT, ip TEXT, country TEXT, region TEXT, city TEXT, asorg TEXT, ua TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_hits_ts ON hits (ts);`;
+const KEEP_DAYS = 90;
+
+const cors = {
+  &#x27;Access-Control-Allow-Origin&#x27;: &#x27;*&#x27;,
+  &#x27;Access-Control-Allow-Methods&#x27;: &#x27;GET, POST, OPTIONS&#x27;,
+  &#x27;Access-Control-Allow-Headers&#x27;: &#x27;Content-Type, Authorization&#x27;,
+};
+const json = (data, status = 200) =&gt; new Response(JSON.stringify(data), { status, headers: { &#x27;Content-Type&#x27;: &#x27;application/json; charset=utf-8&#x27;, ...cors } });
+const html = (s, status = 200) =&gt; new Response(s, { status, headers: { &#x27;Content-Type&#x27;: &#x27;text/html; charset=utf-8&#x27;, &#x27;X-Robots-Tag&#x27;: &#x27;noindex&#x27; } });
+
+async function sha256(s) {
+  const b = await crypto.subtle.digest(&#x27;SHA-256&#x27;, new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x =&gt; x.toString(16).padStart(2, &#x27;0&#x27;)).join(&#x27;&#x27;);
+}
+let schemaReady = false;
+async function ensureSchema(env) {
+  if (schemaReady) return;
+  for (const q of SCHEMA.split(&#x27;;&#x27;).map(x =&gt; x.trim()).filter(Boolean)) await env.DB.prepare(q).run();
+  schemaReady = true;
+}
+function isAdmin(req, env) {
+  const h = req.headers.get(&#x27;Authorization&#x27;) || &#x27;&#x27;;
+  return env.ADMIN_TOKEN &amp;&amp; h === &#x27;Bearer &#x27; + env.ADMIN_TOKEN;
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (req.method === &#x27;OPTIONS&#x27;) return new Response(null, { headers: cors });
+    if (!env.DB) return json({ error: &#x27;D1 のバインディング「DB」が設定されていません&#x27; }, 500);
+    await ensureSchema(env);
+    const p = url.pathname.replace(/\/+$/, &#x27;&#x27;) || &#x27;/&#x27;;
+
+    // アクセス記録
+    if (p === &#x27;/hit&#x27; &amp;&amp; req.method === &#x27;POST&#x27;) {
+      let d = {}; try { d = await req.json(); } catch {}
+      const cf = req.cf || {};
+      await env.DB.prepare(&#x27;INSERT INTO hits (path, ref, ip, country, region, city, asorg, ua) VALUES (?, ?, ?, ?, ?, ?, ?, ?)&#x27;)
+        .bind(String(d.path || &#x27;&#x27;).slice(0, 300), String(d.ref || &#x27;&#x27;).slice(0, 300), req.headers.get(&#x27;CF-Connecting-IP&#x27;) || &#x27;&#x27;,
+          cf.country || &#x27;&#x27;, cf.region || &#x27;&#x27;, cf.city || &#x27;&#x27;, cf.asOrganization || &#x27;&#x27;, (req.headers.get(&#x27;User-Agent&#x27;) || &#x27;&#x27;).slice(0, 300)).run();
+      if (Math.random() &lt; 0.02) await env.DB.prepare(`DELETE FROM hits WHERE ts &lt; datetime(&#x27;now&#x27;, &#x27;-${KEEP_DAYS} day&#x27;)`).run();
+      return new Response(null, { status: 204, headers: cors });
+    }
+    if (p === &#x27;/admin/hits&#x27; &amp;&amp; req.method === &#x27;GET&#x27;) {
+      if (!isAdmin(req, env)) return json({ error: &#x27;unauthorized&#x27; }, 401);
+      const days = Math.min(90, Math.max(1, Number(url.searchParams.get(&#x27;days&#x27;)) || 7));
+      const { results } = await env.DB.prepare(`SELECT ts, path, ref, ip, country, region, city, asorg, ua FROM hits WHERE ts &gt; datetime(&#x27;now&#x27;, &#x27;-&#x27; || ? || &#x27; day&#x27;) ORDER BY id DESC LIMIT 5000`).bind(days).all();
+      if (url.searchParams.get(&#x27;format&#x27;) === &#x27;csv&#x27;) {
+        const q = v =&gt; &#x27;&quot;&#x27; + String(v ?? &#x27;&#x27;).replace(/&quot;/g, &#x27;&quot;&quot;&#x27;) + &#x27;&quot;&#x27;;
+        const csv = &#x27;\ufeff日時(UTC),ページ,参照元,IPアドレス,国,地域,市区町村,回線・組織,ブラウザ\n&#x27; + results.map(r =&gt; [r.ts, r.path, r.ref, r.ip, r.country, r.region, r.city, r.asorg, r.ua].map(q).join(&#x27;,&#x27;)).join(&#x27;\n&#x27;);
+        return new Response(csv, { headers: { &#x27;Content-Type&#x27;: &#x27;text/csv; charset=utf-8&#x27;, &#x27;Content-Disposition&#x27;: &#x27;attachment; filename=&quot;access.csv&quot;&#x27;, ...cors } });
+      }
+      const top = (await env.DB.prepare(`SELECT path, COUNT(*) AS n FROM hits WHERE ts &gt; datetime(&#x27;now&#x27;, &#x27;-&#x27; || ? || &#x27; day&#x27;) GROUP BY path ORDER BY n DESC LIMIT 30`).bind(days).all()).results;
+      return json({ hits: results.slice(0, 300), total: results.length, top });
+    }
+    // 公開された口コミ（学校ごと）
+    if (p === &#x27;/reviews&#x27; &amp;&amp; req.method === &#x27;GET&#x27;) {
+      const school = (url.searchParams.get(&#x27;school&#x27;) || &#x27;&#x27;).slice(0, 40);
+      if (!school) return json({ error: &#x27;school が必要です&#x27; }, 400);
+      const { results } = await env.DB.prepare(
+        &quot;SELECT id, role, rating, body, created_at FROM reviews WHERE school = ? AND status = &#x27;approved&#x27; ORDER BY id DESC LIMIT 100&quot;).bind(school).all();
+      return json({ reviews: results });
+    }
+    // 投稿（承認待ちとして保存）
+    if (p === &#x27;/reviews&#x27; &amp;&amp; req.method === &#x27;POST&#x27;) {
+      let d; try { d = await req.json(); } catch { return json({ error: &#x27;送信内容を読み取れませんでした&#x27; }, 400); }
+      if (d.website) return json({ ok: true }); // ロボット対策のおとり欄
+      const school = String(d.school || &#x27;&#x27;).slice(0, 40), schoolName = String(d.school_name || &#x27;&#x27;).slice(0, 80);
+      const role = ROLES.includes(d.role) ? d.role : &#x27;その他&#x27;;
+      const rating = Math.round(Number(d.rating));
+      const body = String(d.body || &#x27;&#x27;).replace(/\r\n/g, &#x27;\n&#x27;).trim();
+      if (!/^[0-9a-f]{8}$/.test(school)) return json({ error: &#x27;学校が正しくありません&#x27; }, 400);
+      if (!(rating &gt;= 1 &amp;&amp; rating &lt;= 5)) return json({ error: &#x27;評価を1〜5で選んでください&#x27; }, 400);
+      if (body.length &lt; MIN_BODY) return json({ error: `本文は${MIN_BODY}文字以上で書いてください` }, 400);
+      if (body.length &gt; MAX_BODY) return json({ error: `本文は${MAX_BODY}文字以内で書いてください` }, 400);
+      if (/https?:\/\//i.test(body)) return json({ error: &#x27;URLは書き込めません&#x27; }, 400);
+      if (env.TURNSTILE_SECRET) {
+        const fd = new FormData(); fd.append(&#x27;secret&#x27;, env.TURNSTILE_SECRET); fd.append(&#x27;response&#x27;, String(d.token || &#x27;&#x27;));
+        const r = await fetch(&#x27;https://challenges.cloudflare.com/turnstile/v0/siteverify&#x27;, { method: &#x27;POST&#x27;, body: fd });
+        if (!(await r.json()).success) return json({ error: &#x27;ロボットではないことの確認に失敗しました&#x27; }, 400);
+      }
+      await env.DB.prepare(&quot;UPDATE reviews SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND created_at &lt; datetime(&#x27;now&#x27;, &#x27;-2 day&#x27;)&quot;).run();
+      const ip = req.headers.get(&#x27;CF-Connecting-IP&#x27;) || &#x27;&#x27;;
+      const ipHash = await sha256((env.SALT || &#x27;&#x27;) + ip);
+      const { results } = await env.DB.prepare(
+        &quot;SELECT COUNT(*) AS n FROM reviews WHERE ip_hash = ? AND created_at &gt; datetime(&#x27;now&#x27;, &#x27;-1 day&#x27;)&quot;).bind(ipHash).all();
+      if (results[0].n &gt;= 5) return json({ error: &#x27;1日に投稿できる数の上限に達しました&#x27; }, 429);
+      await env.DB.prepare(&#x27;INSERT INTO reviews (school, school_name, role, rating, body, ip_hash) VALUES (?, ?, ?, ?, ?, ?)&#x27;)
+        .bind(school, schoolName, role, rating, body, ipHash).run();
+      return json({ ok: true });
+    }
+    // 不適切な口コミの報告
+    if (p === &#x27;/report&#x27; &amp;&amp; req.method === &#x27;POST&#x27;) {
+      let d; try { d = await req.json(); } catch { return json({ error: &#x27;bad request&#x27; }, 400); }
+      await env.DB.prepare(&#x27;UPDATE reviews SET reports = reports + 1 WHERE id = ?&#x27;).bind(Number(d.id) || 0).run();
+      return json({ ok: true });
+    }
+    // 管理用API
+    if (p === &#x27;/admin/list&#x27; &amp;&amp; req.method === &#x27;GET&#x27;) {
+      if (!isAdmin(req, env)) return json({ error: &#x27;unauthorized&#x27; }, 401);
+      const st = [&#x27;pending&#x27;, &#x27;approved&#x27;, &#x27;rejected&#x27;].includes(url.searchParams.get(&#x27;status&#x27;)) ? url.searchParams.get(&#x27;status&#x27;) : &#x27;pending&#x27;;
+      const { results } = await env.DB.prepare(
+        &#x27;SELECT id, school, school_name, role, rating, body, status, reports, created_at FROM reviews WHERE status = ? OR (? = \&#x27;approved\&#x27; AND reports &gt; 0 AND status = \&#x27;approved\&#x27;) ORDER BY reports DESC, id DESC LIMIT 200&#x27;).bind(st, st).all();
+      return json({ reviews: results });
+    }
+    if (p === &#x27;/admin/set&#x27; &amp;&amp; req.method === &#x27;POST&#x27;) {
+      if (!isAdmin(req, env)) return json({ error: &#x27;unauthorized&#x27; }, 401);
+      const d = await req.json();
+      if (d.status === &#x27;delete&#x27;) await env.DB.prepare(&#x27;DELETE FROM reviews WHERE id = ?&#x27;).bind(Number(d.id)).run();
+      else if ([&#x27;approved&#x27;, &#x27;rejected&#x27;, &#x27;pending&#x27;].includes(d.status))
+        await env.DB.prepare(&#x27;UPDATE reviews SET status = ?, reports = CASE WHEN ? = \&#x27;approved\&#x27; THEN 0 ELSE reports END WHERE id = ?&#x27;).bind(d.status, d.status, Number(d.id)).run();
+      return json({ ok: true });
+    }
+    // 管理ページ
+    if (p === &#x27;/admin&#x27;) return html(ADMIN_HTML);
+    if (p === &#x27;/&#x27;) return json({ ok: true, service: &#x27;kuchikomi&#x27; });
+    return json({ error: &#x27;not found&#x27; }, 404);
+  },
+};
+
+const ADMIN_HTML = `&lt;!DOCTYPE html&gt;&lt;html lang=&quot;ja&quot;&gt;&lt;head&gt;&lt;meta charset=&quot;utf-8&quot;&gt;&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width,initial-scale=1&quot;&gt;&lt;meta name=&quot;robots&quot; content=&quot;noindex&quot;&gt;&lt;title&gt;サイト管理&lt;/title&gt;
+&lt;style&gt;body{font-family:Arial,&quot;Hiragino Kaku Gothic ProN&quot;,sans-serif;font-size:14px;margin:0;color:#333}header{background:#f60;color:#fff;padding:8px;font-weight:700}main{padding:8px}
+.r{border-bottom:1px solid #ddd;padding:8px 0}.m{font-size:12px;color:#666}.b{white-space:pre-wrap;margin:4px 0}button{font:inherit;padding:6px 10px;margin:0 4px 4px 0;border:1px solid #999;background:#f4f4f4}
+button.ok{background:#2a8a2a;color:#fff;border-color:#2a8a2a}button.ng{background:#c00;color:#fff;border-color:#c00}.tabs button[aria-pressed=true]{background:#f60;color:#fff;border-color:#f60}input{font:inherit;padding:6px;width:100%;box-sizing:border-box}.rep{color:#c00;font-weight:700}&lt;/style&gt;&lt;/head&gt;
+&lt;body&gt;&lt;header&gt;サイト管理（口コミ・アクセス記録）&lt;/header&gt;&lt;main&gt;
+&lt;div id=&quot;login&quot;&gt;&lt;p&gt;管理用パスワード（ADMIN_TOKEN）を入れてください。&lt;/p&gt;&lt;input id=&quot;tk&quot; type=&quot;password&quot;&gt;&lt;p&gt;&lt;button class=&quot;ok&quot; id=&quot;go&quot;&gt;開く&lt;/button&gt;&lt;/p&gt;&lt;/div&gt;
+&lt;div id=&quot;app&quot; hidden&gt;&lt;div class=&quot;tabs&quot;&gt;&lt;button data-s=&quot;pending&quot; aria-pressed=&quot;true&quot;&gt;承認待ち&lt;/button&gt;&lt;button data-s=&quot;approved&quot;&gt;公開中&lt;/button&gt;&lt;button data-s=&quot;rejected&quot;&gt;非公開&lt;/button&gt;&lt;button data-s=&quot;hits&quot;&gt;アクセス記録&lt;/button&gt;&lt;/div&gt;&lt;div id=&quot;list&quot;&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;/main&gt;&lt;script&gt;
+let T=sessionStorage.getItem(&#x27;kt&#x27;)||&#x27;&#x27;,S=&#x27;pending&#x27;;const $=id=&gt;document.getElementById(id);
+const esc=s=&gt;String(s??&#x27;&#x27;).replace(/[&amp;&lt;&gt;&quot;]/g,c=&gt;({&#x27;&amp;&#x27;:&#x27;&amp;amp;&#x27;,&#x27;&lt;&#x27;:&#x27;&amp;lt;&#x27;,&#x27;&gt;&#x27;:&#x27;&amp;gt;&#x27;,&#x27;&quot;&#x27;:&#x27;&amp;quot;&#x27;}[c]));
+async function api(path,opt={}){const r=await fetch(path,{...opt,headers:{&#x27;Content-Type&#x27;:&#x27;application/json&#x27;,Authorization:&#x27;Bearer &#x27;+T}});if(r.status===401){$(&#x27;login&#x27;).hidden=false;$(&#x27;app&#x27;).hidden=true;throw new Error(&#x27;401&#x27;)}return r.json()}
+async function load(){if(S===&#x27;hits&#x27;)return loadHits();const d=await api(&#x27;/admin/list?status=&#x27;+S);$(&#x27;login&#x27;).hidden=true;$(&#x27;app&#x27;).hidden=false;
+document.querySelectorAll(&#x27;.tabs button&#x27;).forEach(b=&gt;b.setAttribute(&#x27;aria-pressed&#x27;,b.dataset.s===S));
+$(&#x27;list&#x27;).innerHTML=d.reviews.length?d.reviews.map(r=&gt;&#x27;&lt;div class=&quot;r&quot;&gt;&lt;div class=&quot;m&quot;&gt;#&#x27;+r.id+&#x27;　&#x27;+esc(r.school_name||r.school)+&#x27;　&#x27;+esc(r.role)+&#x27;　評価&#x27;+r.rating+&#x27;　&#x27;+esc(r.created_at)+(r.reports?&#x27;　&lt;span class=&quot;rep&quot;&gt;報告&#x27;+r.reports+&#x27;件&lt;/span&gt;&#x27;:&#x27;&#x27;)+&#x27;&lt;/div&gt;&lt;div class=&quot;b&quot;&gt;&#x27;+esc(r.body)+&#x27;&lt;/div&gt;&#x27;+
+(S!==&#x27;approved&#x27;?&#x27;&lt;button class=&quot;ok&quot; data-id=&quot;&#x27;+r.id+&#x27;&quot; data-st=&quot;approved&quot;&gt;公開する&lt;/button&gt;&#x27;:&#x27;&#x27;)+(S!==&#x27;rejected&#x27;?&#x27;&lt;button data-id=&quot;&#x27;+r.id+&#x27;&quot; data-st=&quot;rejected&quot;&gt;非公開にする&lt;/button&gt;&#x27;:&#x27;&#x27;)+&#x27;&lt;button class=&quot;ng&quot; data-id=&quot;&#x27;+r.id+&#x27;&quot; data-st=&quot;delete&quot;&gt;削除&lt;/button&gt;&lt;/div&gt;&#x27;).join(&#x27;&#x27;):&#x27;&lt;p&gt;ありません&lt;/p&gt;&#x27;}
+async function loadHits(){const d=await api(&#x27;/admin/hits?days=7&#x27;);$(&#x27;login&#x27;).hidden=true;$(&#x27;app&#x27;).hidden=false;
+document.querySelectorAll(&#x27;.tabs button&#x27;).forEach(b=&gt;b.setAttribute(&#x27;aria-pressed&#x27;,b.dataset.s===S));
+$(&#x27;list&#x27;).innerHTML=&#x27;&lt;p&gt;直近7日：&#x27;+d.total+&#x27;件　&lt;button id=&quot;csv&quot;&gt;CSVで保存（7日分）&lt;/button&gt;&lt;/p&gt;&lt;h3&gt;よく見られたページ&lt;/h3&gt;&#x27;+d.top.map(x=&gt;&#x27;&lt;div class=&quot;m&quot;&gt;&#x27;+x.n+&#x27;　&#x27;+esc(x.path)+&#x27;&lt;/div&gt;&#x27;).join(&#x27;&#x27;)+&#x27;&lt;h3&gt;最近のアクセス&lt;/h3&gt;&#x27;+d.hits.map(h=&gt;&#x27;&lt;div class=&quot;r&quot;&gt;&lt;div class=&quot;m&quot;&gt;&#x27;+esc(h.ts)+&#x27;　&#x27;+esc(h.ip)+&#x27;　&#x27;+esc([h.country,h.region,h.city].filter(Boolean).join(&#x27; &#x27;))+&#x27;　&#x27;+esc(h.asorg)+&#x27;&lt;/div&gt;&lt;div&gt;&#x27;+esc(h.path)+&#x27;&lt;/div&gt;&lt;div class=&quot;m&quot;&gt;参照元：&#x27;+esc(h.ref||&#x27;なし&#x27;)+&#x27;&lt;/div&gt;&lt;/div&gt;&#x27;).join(&#x27;&#x27;);
+$(&#x27;csv&#x27;).onclick=async()=&gt;{const r=await fetch(&#x27;/admin/hits?days=7&amp;format=csv&#x27;,{headers:{Authorization:&#x27;Bearer &#x27;+T}});const b=await r.blob();const a=document.createElement(&#x27;a&#x27;);a.href=URL.createObjectURL(b);a.download=&#x27;access.csv&#x27;;a.click()}}
+$(&#x27;go&#x27;).onclick=()=&gt;{T=$(&#x27;tk&#x27;).value.trim();sessionStorage.setItem(&#x27;kt&#x27;,T);load().catch(()=&gt;{})};
+document.querySelector(&#x27;.tabs&#x27;).onclick=e=&gt;{const b=e.target.closest(&#x27;button&#x27;);if(b){S=b.dataset.s;load()}};
+$(&#x27;list&#x27;).onclick=async e=&gt;{const b=e.target.closest(&#x27;button[data-id]&#x27;);if(!b)return;if(b.dataset.st===&#x27;delete&#x27;&amp;&amp;!window.confirm(&#x27;削除しますか？&#x27;))return;await api(&#x27;/admin/set&#x27;,{method:&#x27;POST&#x27;,body:JSON.stringify({id:b.dataset.id,status:b.dataset.st})});load()};
+if(T)load().catch(()=&gt;{});
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;`;
+</textarea>
+<script>document.getElementById('b').onclick=function(){var t=document.getElementById('t');t.focus();t.select();t.setSelectionRange(0,t.value.length);var ok=false;try{ok=document.execCommand('copy')}catch(e){}
+if(navigator.clipboard){navigator.clipboard.writeText(t.value).then(function(){document.getElementById('m').textContent='コピーしました（'+t.value.split('\n').length+'行）'},function(){if(ok)document.getElementById('m').textContent='コピーしました'})}else if(ok)document.getElementById('m').textContent='コピーしました'};</script></body></html>
