@@ -10,31 +10,47 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: "false"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - name: Check secrets
         run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "Cloudflareのシークレットが未設定です"; exit 1; fi
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "NG: secrets not set"; exit 1; fi
+          echo "OK"
+      - name: Check subdomain (must not contain personal info)
+        run: |
+          SUB=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log((j.result&&j.result.subdomain)||"")}catch(e){console.log("")}})')
+          if [ -z "$SUB" ]; then echo "NG: workers.dev subdomain not set or token lacks permission"; exit 1; fi
+          if echo "$SUB" | grep -Eiq 'yuta|yoshida|1217|dwango|nnn'; then echo "NG: subdomain looks personal. Change it in the dashboard first."; exit 1; fi
+          echo "SUB=$SUB" >> "$GITHUB_ENV"
+          echo "OK"
       - name: Prepare D1 and config
         working-directory: worker
         run: |
-          npm i -g wrangler@3 >/dev/null
-          ID=$(wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);const d=a.find(x=>x.name==="kuchikomi");console.log(d?d.uuid:"")})')
-          if [ -z "$ID" ]; then
-            wrangler d1 create kuchikomi
-            ID=$(wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s);console.log(a.find(x=>x.name==="kuchikomi").uuid)})')
-          fi
+          npm i -g wrangler@3 >/dev/null 2>&1
+          getid() { wrangler d1 list --json 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s);const d=a.find(x=>x.name==="kuchikomi");console.log(d?d.uuid:"")}catch(e){console.log("")}})'; }
+          ID=$(getid)
+          if [ -z "$ID" ]; then wrangler d1 create kuchikomi >/dev/null 2>&1 || true; ID=$(getid); fi
+          if [ -z "$ID" ]; then echo "NG: could not prepare D1 (check token has D1 Edit)"; exit 1; fi
           printf 'name = "kuchikomi"\nmain = "worker.js"\ncompatibility_date = "2024-11-01"\nworkers_dev = true\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "kuchikomi"\ndatabase_id = "%s"\n' "$ID" > wrangler.toml
+          echo "OK"
       - name: Deploy
         working-directory: worker
-        run: wrangler deploy
+        run: |
+          if wrangler deploy >/dev/null 2>&1; then echo "OK"; else echo "NG: deploy failed"; exit 1; fi
       - name: Set secrets
         working-directory: worker
         env:
           ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
           SALT: ${{ secrets.SALT }}
         run: |
-          if [ -n "$ADMIN_TOKEN" ]; then printf '%s' "$ADMIN_TOKEN" | wrangler secret put ADMIN_TOKEN; fi
-          if [ -n "$SALT" ]; then printf '%s' "$SALT" | wrangler secret put SALT; fi
+          if [ -n "$ADMIN_TOKEN" ]; then printf '%s' "$ADMIN_TOKEN" | wrangler secret put ADMIN_TOKEN >/dev/null 2>&1 || { echo "NG: ADMIN_TOKEN"; exit 1; }; fi
+          if [ -n "$SALT" ]; then printf '%s' "$SALT" | wrangler secret put SALT >/dev/null 2>&1 || { echo "NG: SALT"; exit 1; }; fi
+          echo "OK"
+      - name: Health check
+        run: |
+          sleep 5
+          R=$(curl -s "https://kuchikomi.$SUB.workers.dev/")
+          echo "$R" | grep -q '"service":"kuchikomi"' && echo "OK https://kuchikomi.$SUB.workers.dev" || { echo "NG: health check"; exit 1; }
