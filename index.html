@@ -274,6 +274,17 @@ input[type=search],select{padding:5px 6px;border:1px solid #999;font-size:13px;b
 .fin-tbl th,.fin-tbl td{padding:4px 5px}
 .panel{background:#fff}
 .tile{font-size:9.5px}
+.otile{border-color:#ccc;border-left:6px solid var(--gc)}.otile .t{color:#333;font-weight:700}
+.sharebar{display:none}
+:root:not(#_){--g-both:#7a4fb0;--g-shi:#2b67b5;--g-shin:#1d8a6c;--g-none:#8f8f8f}
+.tm{border:1px solid #ccc;background:#fff}.tm .ghead{font-size:12px;color:#222}
+.tm .leaf{color:#fff;border:1px solid #fff;padding:1px 3px}.tm .leaf span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tm .leaf em{opacity:.9}
+.tm .leaf.nhs{outline:2px dashed #fff;outline-offset:-5px}.tm .leaf.sel{box-shadow:inset 0 0 0 3px #f60}
+.tmpick{background:#fffbe6;border:1px solid #ecd78a;padding:4px 6px;font-size:12px;color:#333}
+.layers{gap:6px}.lname{background:#eee;color:#333;padding:2px 6px;font-size:11.5px;letter-spacing:0}
+.lcards{gap:4px}.ocard{padding:6px 8px;font-size:11.5px;color:#555;border-color:#ccc}.ocard b{font-family:inherit;font-size:13px;color:#0645ad}
+.ocard.shi{border-left:6px solid var(--g-shi)}.ocard.shin{border-left:6px solid var(--g-shin)}.ocard.gov{background:#f7f7f7}
+.arrow{font-size:11px;color:#666}
 </style>
 </head>
 <body>
@@ -968,7 +979,7 @@ function drawTreemap() {
     gp.children.forEach(l => {
       const w = l.x1 - l.x0, ht = l.y1 - l.y0, s = l.data.s;
       const fs = Math.max(9, Math.min(15, Math.sqrt(w * ht) / 6.5));
-      const lab = (w > 34 && ht > 18) ? `<span style="font-size:${fs.toFixed(1)}px">${esc(shortName(s[2]))}</span>${ht > fs * 2.9 && w > 44 ? `<em style="font-size:${(fs * 0.82).toFixed(1)}px">${nf(s[7])}人</em>` : ''}` : '';
+      const lab = (w > 46 && ht > 22) ? `<span style="font-size:${fs.toFixed(1)}px">${esc(shortName(s[2]))}</span>${ht > fs * 2.9 && w > 44 ? `<em style="font-size:${(fs * 0.82).toFixed(1)}px">${nf(s[7])}人</em>` : ''}` : '';
       h += `<div class="leaf${isNHS(s) ? ' nhs' : ''}${tmSel === s._i ? ' sel' : ''}" data-i="${s._i}" title="${esc(s[2])} ${nf(s[7])}人" style="--gc:${gp.data.color};left:${l.x0}px;top:${l.y0}px;width:${w}px;height:${ht}px">${lab}</div>`;
     });
   });
